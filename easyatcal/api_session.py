@@ -90,16 +90,21 @@ class SessionEawClient:
         ]
 
         url: str | None = self.shifts_url
-        first = True
         out: list[Shift] = []
+        page = 1
         while url is not None:
-            r = self._retry_get(url, params if first else None)
-            first = False
+            p = list(params) if params else []
+            if page > 1:
+                p.append(("page", page))
+            r = self._retry_get(url, p)
             try:
                 payload = r.json()
                 for raw in _iter_rows(payload):
                     out.append(_parse_shift(raw))
-                url = _next_url(payload)
+                if _next_url(payload) is not None:
+                    page += 1
+                else:
+                    url = None
             except (KeyError, TypeError, ValueError) as e:
                 raise ApiError(
                     f"Unexpected session API response shape. Parse error: {e}. "
